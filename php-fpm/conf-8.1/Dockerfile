@@ -167,7 +167,7 @@ RUN curl -sS http://getcomposer.org/installer | php \
 #        && rm -rf /tmp/pear \
 #        && docker-php-ext-enable swoole
 
-RUN pecl install -D 'enable-openssl="yes" enable-http2="yes"' swoole-6.1.0 \
+RUN pecl install -D 'enable-openssl="yes" enable-http2="yes"' swoole-5.0.3 \
     && docker-php-ext-enable swoole
 
 RUN apk del build-base \
