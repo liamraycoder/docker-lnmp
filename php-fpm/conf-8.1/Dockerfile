@@ -49,7 +49,8 @@ RUN apk --update add \
         libffi-dev \
         openssl-dev \
         libtool\
-        libevent-dev
+        libevent-dev \
+        librdkafka-dev
 
 #docker alpine php iconv 扩展失效 解决
 RUN apk add --no-cache --repository http://dl-3.alpinelinux.org/alpine/edge/testing gnu-libiconv
@@ -105,15 +106,15 @@ RUN  pecl install memcached-3.2.0 \
        && docker-php-ext-enable memcached
 
 
-# PECL Extensions swoole:
-#RUN  pecl install swoole-5.0.2 \
-#        && rm -rf /tmp/pear \
-#        && docker-php-ext-enable swoole
-
  # PECL Extensions xlswriter:
  RUN  pecl install xlswriter-1.5.4 \
          && rm -rf /tmp/pear \
          && docker-php-ext-enable xlswriter
+
+# PECL Extensions rdkafka:
+RUN pecl install rdkafka \
+        && rm -rf /tmp/pear \
+        && docker-php-ext-enable rdkafka
 
  # PECL Extensions xdebug:
 #RUN  pecl install xdebug-3.2.2 \
@@ -121,10 +122,13 @@ RUN  pecl install memcached-3.2.0 \
 #         && docker-php-ext-enable xdebug
 RUN pecl install xdebug \
     && docker-php-ext-enable xdebug \
-    && echo "xdebug.mode=debug" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini \
-    && echo "xdebug.client_host = host.docker.internal" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini \
-    && echo "xdebug.idekey = PHPSTORM" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini \
-    && echo "xdebug.client_host = host.docker.internal" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini
+    && echo "xdebug.mode=debug,develop,coverage" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini \
+    && echo "xdebug.client_host=host.docker.internal" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini \
+    && echo "xdebug.client_port=9003" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini \
+    && echo "xdebug.idekey=PHPSTORM" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini \
+    && echo "xdebug.start_with_request=yes" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini \
+    && echo "xdebug.discover_client_host=1" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini \
+    && echo "xdebug.log=/var/log/xdebug.log" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini
 
 
 
@@ -157,6 +161,15 @@ RUN curl -sS http://getcomposer.org/installer | php \
 #        && mv ./composer.phar /usr/local/bin/composer \
 #        && composer config -g repo.packagist composer https://mirrors.aliyun.com/composer
 
+
+# PECL Extensions swoole:
+#RUN  pecl install swoole-6.1.0 \
+#        && rm -rf /tmp/pear \
+#        && docker-php-ext-enable swoole
+
+RUN pecl install -D 'enable-openssl="yes" enable-http2="yes"' swoole-6.1.0 \
+    && docker-php-ext-enable swoole
+
 RUN apk del build-base \
     	linux-headers \
     	libaio-dev \
@@ -168,4 +181,7 @@ WORKDIR /var/www
 
 
 EXPOSE 9000
+EXPOSE 9003
+EXPOSE 8787
+
 CMD ["php-fpm"]
