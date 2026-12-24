@@ -1,24 +1,12 @@
-###########################################################################
-# PHP-FPM Version Of Alpine:
-###########################################################################
-
 FROM php:8.4-fpm-alpine
 
 LABEL maintainer="YanlongMa <json_vip@163.com>"
 
-
-###########################################################################
-# Alpine Aliyun Mirrors:
-###########################################################################
-
+# 阿里云 alpine 源
 RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories
 
-
-###########################################################################
-# System Extensions:
-###########################################################################
-
-RUN apk --update add \
+# 构建依赖 + 运行依赖一次性装，编译完立刻删掉构建工具
+RUN apk --no-cache add \
         autoconf \
         build-base \
         linux-headers \
@@ -31,7 +19,6 @@ RUN apk --update add \
         libmcrypt-dev \
         libpng-dev \
         libtool \
-        libbz2 \
         bzip2 \
         bzip2-dev \
         libstdc++ \
@@ -47,129 +34,83 @@ RUN apk --update add \
         gcc \
         libffi-dev \
         openssl-dev \
-        libtool\
         libevent-dev \
-        librdkafka-dev
-
-#docker alpine php iconv 扩展失效 解决
-RUN apk add --no-cache --repository http://dl-3.alpinelinux.org/alpine/edge/testing gnu-libiconv
-ENV LD_PRELOAD /usr/lib/preloadable_libiconv.so php
-
-###########################################################################
-# PHP Core Extensions:
-###########################################################################
-
-# Core Extensions For Default Installation:
-RUN docker-php-ext-install \
+        librdkafka-dev \
+        # 运行期保留库
+        libaio \
+        zlib \
+        libpng \
+        freetype \
+        libjpeg-turbo \
+        libmcrypt \
+        libzip \
+        libxslt \
+        openldap \
+        imagemagick \
+        libmemcached \
+        librdkafka \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install -j$(nproc) \
         bcmath \
         pdo_mysql \
         mysqli \
         sockets \
-    && docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install -j$(nproc) gd
+        pcntl \
+        opcache \
+        zip \
+        gd \
+    && pecl install \
+        event-3.0.8 \
+        redis \
+        mongodb \
+        memcached-3.2.0 \
+        swoole \
+        xlswriter-1.5.4 \
+        rdkafka \
+        xdebug \
+    && docker-php-ext-enable \
+        event \
+        redis \
+        mongodb \
+        memcached \
+        swoole \
+        xlswriter \
+        rdkafka \
+        xdebug \
+    && rm -rf /tmp/pear \
+    # 清理构建工具
+    && apk del --purge \
+        autoconf \
+        build-base \
+        linux-headers \
+        libaio-dev \
+        zlib-dev \
+        freetype-dev \
+        libjpeg-turbo-dev \
+        libmcrypt-dev \
+        libpng-dev \
+        bzip2-dev \
+        libxslt-dev \
+        openldap-dev \
+        imagemagick-dev \
+        libzip-dev \
+        libmemcached-dev \
+        libffi-dev \
+        openssl-dev \
+        libevent-dev \
+        librdkafka-dev
 
-# Core Extensions pcntl:
-RUN docker-php-ext-install pcntl
-# Core Extensions opcache:
-RUN docker-php-ext-install opcache
-
-# Core Extensions zip:
-RUN docker-php-ext-configure zip \
-            && docker-php-ext-install zip
-
-
-###########################################################################
-# PHP PECL Extensions:
-###########################################################################
-
-# PECL Extensions event:
-RUN pecl install event-3.0.8 \
-        && rm -rf /tmp/pear \
-        &&  docker-php-ext-enable --ini-name zz-event.ini event
-
-# PECL Extensions reids:
-RUN pecl install redis \
-        && rm -rf /tmp/pear \
-        && docker-php-ext-enable redis
-
-
-# PECL Extensions mongodb:
-RUN pecl install mongodb\
-        && rm -rf /tmp/pear \
-        && docker-php-ext-enable mongodb
-
-
-# PECL Extensions memcached:
-RUN  pecl install memcached-3.2.0 \
-       && rm -rf /tmp/pear \
-       && docker-php-ext-enable memcached
-
-
-# PECL Extensions swoole:
-RUN  pecl install swoole \
-        && rm -rf /tmp/pear \
-        && docker-php-ext-enable swoole
-
- # PECL Extensions xlswriter:
- RUN  pecl install xlswriter-1.5.4 \
-         && rm -rf /tmp/pear \
-         && docker-php-ext-enable xlswriter
-
- # PECL Extensions rdkafka:
- RUN  pecl install rdkafka \
-         && rm -rf /tmp/pear \
-         && docker-php-ext-enable rdkafka
-
- # PECL Extensions xdebug:
-#RUN  pecl install xdebug-3.2.2 \
-#         && rm -rf /tmp/pear \
-#         && docker-php-ext-enable xdebug
-RUN pecl install xdebug \
-    && docker-php-ext-enable xdebug \
-    && echo "xdebug.mode=debug" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini \
+# Xdebug 配置
+RUN echo "xdebug.mode=debug" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini \
     && echo "xdebug.client_host = host.docker.internal" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini \
-    && echo "xdebug.idekey = PHPSTORM" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini \
-    && echo "xdebug.client_host = host.docker.internal" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini
+    && echo "xdebug.idekey = PHPSTORM" >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini
 
-
-
-###########################################################################
-# PHP Thrid Extensions:
-###########################################################################
-
-# Thrid Extensions Xunsearch:
-#RUN curl 'http://www.xunsearch.com/scws/down/scws-1.2.3.tar.bz2' -o scws.tar.bz2 \
-#    && tar xvjf scws.tar.bz2 \
-#    && cd scws-1.2.3 \
-#    && ./configure --prefix=/usr/local/scws \
-#    && make \
-#    && make install \
-#    && cd phpext \
-#    && phpize \
-#    && ./configure --with-scws=/usr/local/scws \
-#    && make \
-#    && make install \
-#    && cd ../../ \
-#    && rm -rf scws scws-1.2.3.tar.bz2 \
-#    && docker-php-ext-enable scws \
-#    && echo "scws.default.charset = utf8" >> /usr/local/etc/php/conf.d/docker-php-ext-scws.ini \
-#    && echo "scws.default.fpath = /usr/local/scws/etc" >> /usr/local/etc/php/conf.d/docker-php-ext-scws.ini
-
-
-# Composer:
-RUN curl -sS http://getcomposer.org/installer | php \
-        && mv ./composer.phar /usr/local/bin/composer \
-        && composer config -g repo.packagist composer https://mirrors.aliyun.com/composer
-
-RUN apk del build-base \
-    	linux-headers \
-    	libaio-dev \
-    && rm -rf /var/cache/apk/*
-
+# Composer
+RUN curl -sS https://getcomposer.org/installer | php \
+    && mv ./composer.phar /usr/local/bin/composer \
+    && composer config -g repo.packagist composer https://mirrors.aliyun.com/composer
 
 VOLUME /var/www
 WORKDIR /var/www
-
-
 EXPOSE 9000
 CMD ["php-fpm"]
